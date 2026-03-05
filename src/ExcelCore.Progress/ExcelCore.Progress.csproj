@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ExcelCore.Progress</RootNamespace>
+    <Description>Progress tracking engine with event-driven and distributed support</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExcelCore.Abstractions\ExcelCore.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ExcelCore.Api</RootNamespace>
+    <Description>Public API surface - the single entry point for ExcelCore platform</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExcelCore.Abstractions\ExcelCore.Abstractions.csproj" />
+    <ProjectReference Include="..\ExcelCore.Engine\ExcelCore.Engine.csproj" />
+    <ProjectReference Include="..\ExcelCore.Adapters.OpenXml\ExcelCore.Adapters.OpenXml.csproj" />
+    <ProjectReference Include="..\ExcelCore.Format\ExcelCore.Format.csproj" />
+    <ProjectReference Include="..\ExcelCore.Progress\ExcelCore.Progress.csproj" />
+    <ProjectReference Include="..\ExcelCore.Schema\ExcelCore.Schema.csproj" />
+    <ProjectReference Include="..\ExcelCore.Resilience\ExcelCore.Resilience.csproj" />
+    <ProjectReference Include="..\ExcelCore.Streaming\ExcelCore.Streaming.csproj" />
+    <ProjectReference Include="..\ExcelCore.Template\ExcelCore.Template.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ExcelCore.Schema</RootNamespace>
+    <Description>Dynamic schema detection, versioning, and reflection-free mapping</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExcelCore.Abstractions\ExcelCore.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

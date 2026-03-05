@@ -1,0 +1,85 @@
+@inject ToastService ToastSvc
+@implements IDisposable
+
+<div class="toast-container">
+    @foreach (var toast in _toasts)
+    {
+        <div class="toast toast-@toast.Level.ToString().ToLowerInvariant() @(toast.Removing ? "removing" : "")">
+            <div class="toast-icon">
+                @switch (toast.Level)
+                {
+                    case ToastLevel.Success:
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" fill="currentColor"/></svg>
+                        break;
+                    case ToastLevel.Error:
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" fill="currentColor"/></svg>
+                        break;
+                    case ToastLevel.Warning:
+                        <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" fill="currentColor"/></svg>
+                        break;
+                    default:
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor"/></svg>
+                        break;
+                }
+            </div>
+            <div class="toast-body">
+                <span class="toast-title">@toast.Title</span>
+                <span class="toast-message">@toast.Message</span>
+            </div>
+            <button class="toast-close" @onclick="() => RemoveToast(toast.Id)">✕</button>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly List<ToastItem> _toasts = [];
+
+    protected override void OnInitialized()
+    {
+        ToastSvc.OnShow += ShowToast;
+        ToastSvc.OnHide += RemoveToast;
+    }
+
+    private async void ShowToast(ToastMessage msg)
+    {
+        var item = new ToastItem(msg.Id, msg.Level, msg.Title, msg.Message);
+        _toasts.Add(item);
+        await InvokeAsync(StateHasChanged);
+
+        _ = AutoDismiss(item);
+    }
+
+    private async Task AutoDismiss(ToastItem item)
+    {
+        await Task.Delay(5000);
+        await RemoveWithAnimation(item.Id);
+    }
+
+    private async Task RemoveWithAnimation(Guid id)
+    {
+        var item = _toasts.FirstOrDefault(t => t.Id == id);
+        if (item is null) return;
+        item.Removing = true;
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(300);
+        _toasts.RemoveAll(t => t.Id == id);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void RemoveToast(Guid id) => _ = RemoveWithAnimation(id);
+
+    public void Dispose()
+    {
+        ToastSvc.OnShow -= ShowToast;
+        ToastSvc.OnHide -= RemoveToast;
+    }
+
+    private sealed class ToastItem(Guid id, ToastLevel level, string title, string message)
+    {
+        public Guid Id { get; } = id;
+        public ToastLevel Level { get; } = level;
+        public string Title { get; } = title;
+        public string Message { get; } = message;
+        public bool Removing { get; set; }
+    }
+}

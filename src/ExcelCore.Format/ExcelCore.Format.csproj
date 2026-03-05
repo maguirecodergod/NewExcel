@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ExcelCore.Format</RootNamespace>
+    <Description>Style pooling, conditional formatting, and format engine</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExcelCore.Abstractions\ExcelCore.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

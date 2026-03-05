@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ExcelCore.Template</RootNamespace>
+    <Description>Template engine with precompiled template support</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExcelCore.Abstractions\ExcelCore.Abstractions.csproj" />
+    <ProjectReference Include="..\ExcelCore.Format\ExcelCore.Format.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,65 @@
+@* Reusable progress panel for export/import jobs *@
+
+<div class="progress-panel">
+    @if (Job is { Status: JobStatus.Completed })
+    {
+        <div class="progress-complete">
+            <svg class="check-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" fill="currentColor"/></svg>
+            <span class="complete-text">Completed</span>
+        </div>
+        <div class="progress-stats">
+            <div class="pstat">
+                <span class="pstat-value">@Job.CurrentRecord.ToString("N0")</span>
+                <span class="pstat-label">Rows</span>
+            </div>
+            <div class="pstat">
+                <span class="pstat-value">@(Job.DurationMs?.ToString("F0") ?? "—") ms</span>
+                <span class="pstat-label">Duration</span>
+            </div>
+            <div class="pstat">
+                <span class="pstat-value">@(Job.TotalSheets)</span>
+                <span class="pstat-label">Sheets</span>
+            </div>
+        </div>
+    }
+    else if (Job is { Status: JobStatus.Failed })
+    {
+        <div class="progress-failed">
+            <svg class="error-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" fill="currentColor"/></svg>
+            <span class="error-text">@(Job.ErrorMessage ?? "Export failed")</span>
+        </div>
+    }
+    else if (Progress is not null)
+    {
+        <div class="progress-active">
+            <div class="progress-bar-container">
+                <div class="progress-bar-track">
+                    <div class="progress-bar-fill" style="width:@(Progress.PercentComplete)%"></div>
+                </div>
+                <span class="progress-pct">@(Progress.PercentComplete.ToString("F1"))%</span>
+            </div>
+            <div class="progress-details">
+                <span class="pd-phase">@Progress.Phase</span>
+                <span class="pd-records">@Progress.CurrentRecord.ToString("N0") / @(Progress.TotalRecords?.ToString("N0") ?? "?") rows</span>
+                <span class="pd-speed">@(Progress.RecordsPerSecond.ToString("F0")) rows/s</span>
+                @if (Progress.EstimatedTimeRemaining.HasValue)
+                {
+                    <span class="pd-eta">ETA: @(Progress.EstimatedTimeRemaining.Value.TotalSeconds.ToString("F0"))s</span>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="progress-waiting">
+            <span class="spinner lg"></span>
+            <span>Waiting for progress data...</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? JobId { get; set; }
+    [Parameter] public ProgressDto? Progress { get; set; }
+    [Parameter] public JobDto? Job { get; set; }
+}

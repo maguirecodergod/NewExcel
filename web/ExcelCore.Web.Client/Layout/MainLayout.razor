@@ -1,0 +1,62 @@
+﻿@inherits LayoutComponentBase
+@inject ToastService Toast
+
+<div class="app-shell">
+    <NavMenu />
+    <main class="main-content">
+        <header class="top-bar">
+            <div class="breadcrumb-area">
+                <h1 class="page-title">@(GetPageTitle())</h1>
+            </div>
+            <div class="top-bar-actions">
+                <span class="connection-indicator @(_hubConnected ? "connected" : "disconnected")" title="@(_hubConnected ? "Real-time connected" : "Connecting...")">
+                    <span class="indicator-dot"></span>
+                    @(_hubConnected ? "Live" : "...")
+                </span>
+            </div>
+        </header>
+        <div class="content-area">
+            @Body
+        </div>
+    </main>
+    <ToastContainer />
+</div>
+
+@code {
+    private bool _hubConnected;
+
+    [Inject] private ProgressHubClient HubClient { get; set; } = default!;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await HubClient.ConnectAsync();
+                _hubConnected = true;
+                StateHasChanged();
+            }
+            catch
+            {
+                _hubConnected = false;
+            }
+        }
+    }
+
+    private string GetPageTitle()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        return uri.AbsolutePath.TrimEnd('/') switch
+        {
+            "" or "/" => "Dashboard",
+            "/export" => "Export",
+            "/import" => "Import",
+            "/jobs" => "Jobs",
+            "/templates" => "Templates",
+            _ => "ExcelCore"
+        };
+    }
+
+    [Inject] private NavigationManager NavigationManager { get; set; } = default!;
+}

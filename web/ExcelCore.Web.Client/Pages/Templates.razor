@@ -1,0 +1,99 @@
+@page "/templates"
+@inject ToastService Toast
+
+<PageTitle>Templates - ExcelCore</PageTitle>
+
+<div class="templates-page">
+    <div class="page-header">
+        <p class="page-subtitle">Manage Excel templates for consistent formatting and branding.</p>
+    </div>
+
+    <div class="templates-grid">
+        @foreach (var tmpl in _templates)
+        {
+            <div class="card template-card">
+                <div class="template-preview">
+                    <svg class="template-icon" viewBox="0 0 24 24">
+                        <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div class="template-info">
+                    <h3 class="template-name">@tmpl.Name</h3>
+                    <p class="template-desc">@tmpl.Description</p>
+                    <div class="template-meta">
+                        <span>@tmpl.SheetCount sheets</span>
+                        <span>@FormatBytes(tmpl.SizeBytes)</span>
+                    </div>
+                </div>
+                <div class="template-actions">
+                    <button class="btn btn-sm btn-outline" @onclick="() => UseTemplate(tmpl)">Use</button>
+                    <button class="btn btn-sm btn-ghost danger" @onclick="() => DeleteTemplate(tmpl)">Delete</button>
+                </div>
+            </div>
+        }
+
+        @* ── Add Template Card ── *@
+        <div class="card template-card add-template-card">
+            <div class="add-template-content">
+                <svg class="add-icon" viewBox="0 0 24 24">
+                    <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" fill="currentColor"/>
+                </svg>
+                <p>Upload Template</p>
+                <InputFile class="drop-input" OnChange="OnTemplateSelected" accept=".xlsx" />
+            </div>
+        </div>
+    </div>
+
+    @if (_templates.Count == 0)
+    {
+        <div class="card empty-templates">
+            <div class="empty-state">
+                <svg class="empty-icon" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z" fill="currentColor"/></svg>
+                <h3>No Templates Yet</h3>
+                <p>Upload .xlsx templates to use as a base for your exports. Templates preserve formatting, styles, and sheet structure.</p>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<TemplateDto> _templates =
+    [
+        new() { Id = "financial", Name = "Financial Report", Description = "Standard financial report with P&L, Balance Sheet, and Cash Flow tabs.", SheetCount = 3, SizeBytes = 45_000, UploadedAt = DateTimeOffset.UtcNow.AddDays(-30) },
+        new() { Id = "inventory", Name = "Inventory Tracker", Description = "Product inventory with auto-calculated totals and conditional formatting.", SheetCount = 2, SizeBytes = 28_000, UploadedAt = DateTimeOffset.UtcNow.AddDays(-15) },
+        new() { Id = "hr-report", Name = "HR Dashboard", Description = "Employee data template with department breakdowns and org chart.", SheetCount = 4, SizeBytes = 62_000, UploadedAt = DateTimeOffset.UtcNow.AddDays(-7) }
+    ];
+
+    private void UseTemplate(TemplateDto tmpl)
+    {
+        Toast.Info($"Template '{tmpl.Name}' selected for next export");
+    }
+
+    private void DeleteTemplate(TemplateDto tmpl)
+    {
+        _templates.Remove(tmpl);
+        Toast.Warning($"Template '{tmpl.Name}' deleted");
+    }
+
+    private void OnTemplateSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        _templates.Add(new TemplateDto
+        {
+            Id = Guid.NewGuid().ToString("N")[..8],
+            Name = Path.GetFileNameWithoutExtension(file.Name),
+            Description = "User-uploaded template",
+            SizeBytes = file.Size,
+            SheetCount = 1,
+            UploadedAt = DateTimeOffset.UtcNow
+        });
+        Toast.Success($"Template '{file.Name}' uploaded");
+    }
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1_048_576 => $"{bytes / 1_048_576.0:F1} MB",
+        >= 1024 => $"{bytes / 1024.0:F1} KB",
+        _ => $"{bytes} B"
+    };
+}

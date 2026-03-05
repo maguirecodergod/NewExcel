@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ExcelCore.Abstractions/ExcelCore.Abstractions.csproj" />
+    <Project Path="src/ExcelCore.Adapters.OpenXml/ExcelCore.Adapters.OpenXml.csproj" />
+    <Project Path="src/ExcelCore.Api/ExcelCore.Api.csproj" />
+    <Project Path="src/ExcelCore.Engine/ExcelCore.Engine.csproj" />
+    <Project Path="src/ExcelCore.Format/ExcelCore.Format.csproj" />
+    <Project Path="src/ExcelCore.Progress/ExcelCore.Progress.csproj" />
+    <Project Path="src/ExcelCore.Resilience/ExcelCore.Resilience.csproj" />
+    <Project Path="src/ExcelCore.Schema/ExcelCore.Schema.csproj" />
+    <Project Path="src/ExcelCore.Streaming/ExcelCore.Streaming.csproj" />
+    <Project Path="src/ExcelCore.Template/ExcelCore.Template.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ExcelCore.Benchmarks/ExcelCore.Benchmarks.csproj" />
+    <Project Path="tests/ExcelCore.Tests/ExcelCore.Tests.csproj" />
+  </Folder>
+  <Folder Name="/web/">
+    <Project Path="web/ExcelCore.Web.Client/ExcelCore.Web.Client.csproj" />
+    <Project Path="web/ExcelCore.Web.Shared/ExcelCore.Web.Shared.csproj" />
+    <Project Path="web/ExcelCore.Web/ExcelCore.Web.csproj" />
+  </Folder>
+</Solution>

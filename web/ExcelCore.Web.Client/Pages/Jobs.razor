@@ -1,0 +1,173 @@
+@page "/jobs"
+@inject ExcelApiClient Api
+@inject ProgressHubClient Hub
+@implements IDisposable
+
+<PageTitle>Jobs - ExcelCore</PageTitle>
+
+<div class="jobs-page">
+    <div class="page-header">
+        <div class="filter-bar">
+            <button class="filter-chip @(_filter == null ? "active" : "")" @onclick='() => SetFilter(null)'>All</button>
+            <button class="filter-chip @(_filter == JobStatus.Running ? "active" : "")" @onclick='() => SetFilter(JobStatus.Running)'>Running</button>
+            <button class="filter-chip @(_filter == JobStatus.Completed ? "active" : "")" @onclick='() => SetFilter(JobStatus.Completed)'>Completed</button>
+            <button class="filter-chip @(_filter == JobStatus.Failed ? "active" : "")" @onclick='() => SetFilter(JobStatus.Failed)'>Failed</button>
+        </div>
+        <button class="btn btn-outline" @onclick="LoadJobs">
+            <svg class="btn-icon-svg" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" fill="currentColor"/></svg>
+            Refresh
+        </button>
+    </div>
+
+    <div class="card">
+        @if (_loading)
+        {
+            <div class="loading-skeleton">
+                @for (int i = 0; i < 5; i++)
+                {
+                    <div class="skeleton-row">
+                        <div class="skeleton-cell w-20"></div>
+                        <div class="skeleton-cell w-15"></div>
+                        <div class="skeleton-cell w-20"></div>
+                        <div class="skeleton-cell w-30"></div>
+                        <div class="skeleton-cell w-15"></div>
+                    </div>
+                }
+            </div>
+        }
+        else if (_filtered.Count == 0)
+        {
+            <div class="empty-state">
+                <svg class="empty-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z" fill="currentColor"/></svg>
+                <p>No jobs match the current filter.</p>
+            </div>
+        }
+        else
+        {
+            <div class="jobs-table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Job ID</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>File</th>
+                            <th>Progress</th>
+                            <th>Rows</th>
+                            <th>Duration</th>
+                            <th>Size</th>
+                            <th>Created</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var job in _filtered)
+                        {
+                            <tr class="@(job.Status == JobStatus.Running ? "running-row" : "")">
+                                <td class="mono">@job.JobId</td>
+                                <td><span class="badge badge-@job.Type.ToString().ToLowerInvariant()">@job.Type</span></td>
+                                <td><span class="status-badge status-@job.Status.ToString().ToLowerInvariant()">@job.Status</span></td>
+                                <td class="text-ellipsis" title="@job.FileName">@job.FileName</td>
+                                <td style="min-width:140px">
+                                    @if (job.Status == JobStatus.Running)
+                                    {
+                                        <div class="mini-progress">
+                                            <div class="mini-progress-bar" style="width:@(job.PercentComplete)%"></div>
+                                        </div>
+                                        <span class="progress-text">@(job.PercentComplete.ToString("F1"))%</span>
+                                    }
+                                    else if (job.Status == JobStatus.Completed)
+                                    {
+                                        <span class="progress-text complete">100%</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="progress-text">—</span>
+                                    }
+                                </td>
+                                <td class="mono">@job.CurrentRecord.ToString("N0")</td>
+                                <td class="mono">@(job.DurationMs.HasValue ? $"{job.DurationMs:F0}ms" : "—")</td>
+                                <td class="mono">@(job.FileSizeBytes.HasValue ? FormatBytes(job.FileSizeBytes.Value) : "—")</td>
+                                <td class="text-muted">@job.CreatedAt.ToLocalTime().ToString("HH:mm:ss")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<JobDto> _jobs = [];
+    private List<JobDto> _filtered = [];
+    private JobStatus? _filter;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Hub.OnProgressUpdated += OnProgress;
+        Hub.OnJobCompleted += OnJobChanged;
+        await LoadJobs();
+    }
+
+    private async Task LoadJobs()
+    {
+        _loading = true;
+        try
+        {
+            _jobs = await Api.GetJobsAsync();
+            ApplyFilter();
+        }
+        catch { _jobs = []; }
+        _loading = false;
+    }
+
+    private void SetFilter(JobStatus? status)
+    {
+        _filter = status;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        _filtered = _filter.HasValue
+            ? _jobs.Where(j => j.Status == _filter.Value).ToList()
+            : _jobs.ToList();
+    }
+
+    private void OnProgress(ProgressDto p)
+    {
+        var job = _jobs.FirstOrDefault(j => j.JobId == p.JobId);
+        if (job is not null)
+        {
+            job.CurrentRecord = p.CurrentRecord;
+            job.PercentComplete = p.PercentComplete;
+            job.RecordsPerSecond = p.RecordsPerSecond;
+            job.Phase = p.Phase;
+            job.Status = p.Status;
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OnJobChanged(JobDto updated)
+    {
+        var idx = _jobs.FindIndex(j => j.JobId == updated.JobId);
+        if (idx >= 0) _jobs[idx] = updated;
+        else _jobs.Insert(0, updated);
+        ApplyFilter();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1_048_576 => $"{bytes / 1_048_576.0:F1} MB",
+        >= 1024 => $"{bytes / 1024.0:F1} KB",
+        _ => $"{bytes} B"
+    };
+
+    public void Dispose()
+    {
+        Hub.OnProgressUpdated -= OnProgress;
+        Hub.OnJobCompleted -= OnJobChanged;
+    }
+}

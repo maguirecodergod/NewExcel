@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ExcelCore.Benchmarks</RootNamespace>
+    <NoWarn>$(NoWarn);CS1591;CA1707;CA1050;CA1822</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ExcelCore.Api\ExcelCore.Api.csproj" />
+    <ProjectReference Include="..\..\src\ExcelCore.Abstractions\ExcelCore.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\ExcelCore.Format\ExcelCore.Format.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.14.0" />
+  </ItemGroup>
+
+</Project>

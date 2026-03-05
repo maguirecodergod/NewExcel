@@ -1,0 +1,164 @@
+@page "/import"
+@inject ExcelApiClient Api
+@inject ProgressHubClient Hub
+@inject ToastService Toast
+
+<PageTitle>Import - ExcelCore</PageTitle>
+
+<div class="import-page">
+    @* ── Upload Area ── *@
+    <div class="card upload-card">
+        <h2 class="card-title">Import Excel File</h2>
+
+        <div class="drop-zone @(_dragging ? "drag-over" : "")"
+             @ondragenter="() => _dragging = true"
+             @ondragleave="() => _dragging = false"
+             @ondragover:preventDefault>
+            <svg class="drop-icon" viewBox="0 0 24 24">
+                <path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z" fill="currentColor"/>
+            </svg>
+            <p class="drop-text">Drag & drop your .xlsx file here</p>
+            <p class="drop-sub">or click to browse</p>
+            <InputFile class="drop-input" OnChange="OnFileSelected" accept=".xlsx" />
+        </div>
+
+        @if (_selectedFile is not null)
+        {
+            <div class="selected-file">
+                <div class="file-info">
+                    <svg class="file-icon" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z" fill="currentColor"/></svg>
+                    <div>
+                        <span class="file-name">@_selectedFile.Name</span>
+                        <span class="file-size">@FormatBytes(_selectedFile.Size)</span>
+                    </div>
+                </div>
+                <button class="btn btn-primary" @onclick="StartImport" disabled="@_importing">
+                    @if (_importing)
+                    {
+                        <span class="spinner"></span>
+                        <span>Importing...</span>
+                    }
+                    else
+                    {
+                        <span>Start Import</span>
+                    }
+                </button>
+            </div>
+        }
+    </div>
+
+    @* ── Progress ── *@
+    @if (_activeJobId is not null)
+    {
+        <div class="card progress-card">
+            <h2 class="card-title">Import Progress</h2>
+            <ProgressPanel JobId="@_activeJobId" Progress="@_progress" Job="@_completedJob" />
+        </div>
+    }
+
+    @* ── Results ── *@
+    @if (_completedJob is { Status: JobStatus.Completed })
+    {
+        <div class="card results-card">
+            <h2 class="card-title">Import Results</h2>
+            <div class="result-stats">
+                <div class="result-stat">
+                    <span class="result-value">@_completedJob.CurrentRecord.ToString("N0")</span>
+                    <span class="result-label">Total Rows</span>
+                </div>
+                <div class="result-stat">
+                    <span class="result-value">@_completedJob.TotalSheets</span>
+                    <span class="result-label">Sheets</span>
+                </div>
+                <div class="result-stat">
+                    <span class="result-value">@(_completedJob.DurationMs?.ToString("F0") ?? "—") ms</span>
+                    <span class="result-label">Duration</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private IBrowserFile? _selectedFile;
+    private bool _dragging;
+    private bool _importing;
+    private string? _activeJobId;
+    private ProgressDto? _progress;
+    private JobDto? _completedJob;
+
+    private void OnFileSelected(InputFileChangeEventArgs e)
+    {
+        _selectedFile = e.File;
+        _dragging = false;
+    }
+
+    private async Task StartImport()
+    {
+        if (_selectedFile is null) return;
+        _importing = true;
+        _progress = null;
+        _completedJob = null;
+        StateHasChanged();
+
+        try
+        {
+            using var stream = _selectedFile.OpenReadStream(maxAllowedSize: 200 * 1024 * 1024);
+            var result = await Api.UploadFileAsync(stream, _selectedFile.Name, _selectedFile.Size);
+            if (result is null) { Toast.Error("Upload failed"); return; }
+
+            _activeJobId = result.JobId;
+            Toast.Info($"Import job {result.JobId} started");
+
+            Hub.OnProgressUpdated += OnProgress;
+            Hub.OnJobCompleted += OnCompleted;
+            Hub.OnJobFailed += OnFailed;
+            await Hub.JoinJobAsync(result.JobId);
+        }
+        catch (Exception ex)
+        {
+            Toast.Error(ex.Message);
+            _importing = false;
+        }
+    }
+
+    private void OnProgress(ProgressDto p)
+    {
+        if (p.JobId != _activeJobId) return;
+        _progress = p;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnCompleted(JobDto job)
+    {
+        if (job.JobId != _activeJobId) return;
+        _completedJob = job;
+        _importing = false;
+        Toast.Success($"Import completed! {job.CurrentRecord:N0} rows");
+        Cleanup();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnFailed(string jobId, string error)
+    {
+        if (jobId != _activeJobId) return;
+        _importing = false;
+        Toast.Error(error, "Import Failed");
+        Cleanup();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Cleanup()
+    {
+        Hub.OnProgressUpdated -= OnProgress;
+        Hub.OnJobCompleted -= OnCompleted;
+        Hub.OnJobFailed -= OnFailed;
+    }
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1_048_576 => $"{bytes / 1_048_576.0:F1} MB",
+        >= 1024 => $"{bytes / 1024.0:F1} KB",
+        _ => $"{bytes} B"
+    };
+}

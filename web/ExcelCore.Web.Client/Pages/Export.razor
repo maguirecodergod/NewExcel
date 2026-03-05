@@ -1,0 +1,209 @@
+@page "/export"
+@inject ExcelApiClient Api
+@inject ProgressHubClient Hub
+@inject ToastService Toast
+@inject NavigationManager Nav
+
+<PageTitle>Export - ExcelCore</PageTitle>
+
+<div class="export-page">
+    @* ── Config Panel ── *@
+    <div class="card config-card">
+        <h2 class="card-title">Export Configuration</h2>
+
+        <div class="form-group">
+            <label class="form-label">File Name</label>
+            <input class="form-input" @bind="_request.FileName" placeholder="export.xlsx" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Rows per Sheet</label>
+            <input class="form-input" type="number" @bind="_request.RowCount" min="1" max="1000000" />
+        </div>
+
+        @* ── Sheet configuration ── *@
+        <div class="sheets-section">
+            <div class="section-header">
+                <h3 class="section-title">Sheets (@_request.Sheets.Count)</h3>
+                <button class="btn btn-sm btn-outline" @onclick="AddSheet">+ Add Sheet</button>
+            </div>
+
+            @for (int si = 0; si < _request.Sheets.Count; si++)
+            {
+                var sheetIdx = si;
+                var sheet = _request.Sheets[si];
+                <div class="sheet-config">
+                    <div class="sheet-header">
+                        <input class="form-input form-input-sm" @bind="sheet.SheetName" placeholder="Sheet name" />
+                        <label class="checkbox-label">
+                            <input type="checkbox" @bind="sheet.FreezeFirstRow" /> Freeze Row 1
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" @bind="sheet.AutoFilter" /> Auto Filter
+                        </label>
+                        @if (_request.Sheets.Count > 1)
+                        {
+                            <button class="btn-icon danger" @onclick="() => RemoveSheet(sheetIdx)" title="Remove sheet">✕</button>
+                        }
+                    </div>
+
+                    <div class="columns-section">
+                        <div class="columns-header">
+                            <span class="columns-title">Columns (@sheet.Columns.Count)</span>
+                            <button class="btn btn-xs btn-ghost" @onclick="() => AddColumn(sheet)">+ Column</button>
+                        </div>
+                        @for (int ci = 0; ci < sheet.Columns.Count; ci++)
+                        {
+                            var colIdx = ci;
+                            var col = sheet.Columns[ci];
+                            <div class="column-row">
+                                <input class="form-input form-input-xs" @bind="col.Name" placeholder="Column name" />
+                                <select class="form-select form-input-xs" @bind="col.DataType">
+                                    <option value="Text">Text</option>
+                                    <option value="Number">Number</option>
+                                    <option value="DateTime">DateTime</option>
+                                    <option value="Boolean">Boolean</option>
+                                </select>
+                                <button class="btn-icon danger small" @onclick="() => RemoveColumn(sheet, colIdx)">✕</button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <button class="btn btn-primary btn-lg" @onclick="StartExport" disabled="@_exporting">
+            @if (_exporting)
+            {
+                <span class="spinner"></span>
+                <span>Exporting...</span>
+            }
+            else
+            {
+                <svg class="btn-icon-svg" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+                <span>Start Export</span>
+            }
+        </button>
+    </div>
+
+    @* ── Progress Panel ── *@
+    @if (_activeJobId is not null)
+    {
+        <div class="card progress-card">
+            <h2 class="card-title">Export Progress</h2>
+            <ProgressPanel JobId="@_activeJobId" Progress="@_progress" Job="@_completedJob" />
+
+            @if (_completedJob is { Status: JobStatus.Completed })
+            {
+                <div class="download-section">
+                    <a class="btn btn-success btn-lg" href="@Api.GetDownloadUrl(_activeJobId)" target="_blank">
+                        <svg class="btn-icon-svg" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+                        Download File (@FormatBytes(_completedJob.FileSizeBytes ?? 0))
+                    </a>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private ExportRequestDto _request = CreateDefaultRequest();
+    private bool _exporting;
+    private string? _activeJobId;
+    private ProgressDto? _progress;
+    private JobDto? _completedJob;
+
+    private static ExportRequestDto CreateDefaultRequest() => new()
+    {
+        FileName = "report.xlsx",
+        RowCount = 10000,
+        Sheets =
+        [
+            new SheetConfigDto
+            {
+                SheetName = "Sales Data",
+                FreezeFirstRow = true,
+                Columns =
+                [
+                    new() { Name = "ID", Index = 0, DataType = "Number" },
+                    new() { Name = "Product", Index = 1, DataType = "Text" },
+                    new() { Name = "Date", Index = 2, DataType = "DateTime" },
+                    new() { Name = "InStock", Index = 3, DataType = "Boolean" },
+                    new() { Name = "Revenue", Index = 4, DataType = "Number" }
+                ]
+            }
+        ]
+    };
+
+    private async Task StartExport()
+    {
+        _exporting = true;
+        _progress = null;
+        _completedJob = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Api.StartExportAsync(_request);
+            if (result is null) { Toast.Error("Failed to start export"); return; }
+
+            _activeJobId = result.JobId;
+            Toast.Info($"Export job {result.JobId} started");
+
+            Hub.OnProgressUpdated += OnProgress;
+            Hub.OnJobCompleted += OnCompleted;
+            Hub.OnJobFailed += OnFailed;
+            await Hub.JoinJobAsync(result.JobId);
+        }
+        catch (Exception ex)
+        {
+            Toast.Error(ex.Message);
+            _exporting = false;
+        }
+    }
+
+    private void OnProgress(ProgressDto p)
+    {
+        if (p.JobId != _activeJobId) return;
+        _progress = p;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnCompleted(JobDto job)
+    {
+        if (job.JobId != _activeJobId) return;
+        _completedJob = job;
+        _exporting = false;
+        Toast.Success($"Export completed! {job.CurrentRecord:N0} rows in {job.DurationMs:F0}ms");
+        Cleanup();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnFailed(string jobId, string error)
+    {
+        if (jobId != _activeJobId) return;
+        _exporting = false;
+        Toast.Error(error, "Export Failed");
+        Cleanup();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Cleanup()
+    {
+        Hub.OnProgressUpdated -= OnProgress;
+        Hub.OnJobCompleted -= OnCompleted;
+        Hub.OnJobFailed -= OnFailed;
+    }
+
+    private void AddSheet() => _request.Sheets.Add(new SheetConfigDto { SheetName = $"Sheet{_request.Sheets.Count + 1}" });
+    private void RemoveSheet(int idx) => _request.Sheets.RemoveAt(idx);
+    private void AddColumn(SheetConfigDto sheet) => sheet.Columns.Add(new ColumnConfigDto { Name = $"Col{sheet.Columns.Count + 1}", Index = sheet.Columns.Count });
+    private void RemoveColumn(SheetConfigDto sheet, int idx) => sheet.Columns.RemoveAt(idx);
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1_048_576 => $"{bytes / 1_048_576.0:F1} MB",
+        >= 1024 => $"{bytes / 1024.0:F1} KB",
+        _ => $"{bytes} B"
+    };
+}

@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ExcelCore.Engine</RootNamespace>
+    <Description>Core orchestration engine coordinating all ExcelCore subsystems</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExcelCore.Abstractions\ExcelCore.Abstractions.csproj" />
+    <ProjectReference Include="..\ExcelCore.Streaming\ExcelCore.Streaming.csproj" />
+    <ProjectReference Include="..\ExcelCore.Format\ExcelCore.Format.csproj" />
+    <ProjectReference Include="..\ExcelCore.Template\ExcelCore.Template.csproj" />
+    <ProjectReference Include="..\ExcelCore.Progress\ExcelCore.Progress.csproj" />
+    <ProjectReference Include="..\ExcelCore.Schema\ExcelCore.Schema.csproj" />
+    <ProjectReference Include="..\ExcelCore.Resilience\ExcelCore.Resilience.csproj" />
+  </ItemGroup>
+
+</Project>

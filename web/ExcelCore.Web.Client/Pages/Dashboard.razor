@@ -1,0 +1,147 @@
+@page "/"
+@inject ExcelApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Dashboard - ExcelCore</PageTitle>
+
+<div class="dashboard-grid">
+    @* ── Stats Cards ── *@
+    <div class="stat-card">
+        <div class="stat-icon export-icon">
+            <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+        </div>
+        <div class="stat-info">
+            <span class="stat-value">@(_dashboard?.TotalExports ?? 0)</span>
+            <span class="stat-label">Exports</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon import-icon">
+            <svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z" fill="currentColor"/></svg>
+        </div>
+        <div class="stat-info">
+            <span class="stat-value">@(_dashboard?.TotalImports ?? 0)</span>
+            <span class="stat-label">Imports</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon active-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" fill="currentColor"/></svg>
+        </div>
+        <div class="stat-info">
+            <span class="stat-value">@(_dashboard?.ActiveJobs ?? 0)</span>
+            <span class="stat-label">Active Jobs</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon rows-icon">
+            <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" fill="currentColor"/></svg>
+        </div>
+        <div class="stat-info">
+            <span class="stat-value">@FormatNumber(_dashboard?.TotalRowsProcessed ?? 0)</span>
+            <span class="stat-label">Rows Processed</span>
+        </div>
+    </div>
+
+    @* ── Quick Actions ── *@
+    <div class="card quick-actions-card">
+        <h2 class="card-title">Quick Actions</h2>
+        <div class="quick-actions">
+            <button class="action-btn export-btn" @onclick='() => Nav.NavigateTo("/export")'>
+                <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+                New Export
+            </button>
+            <button class="action-btn import-btn" @onclick='() => Nav.NavigateTo("/import")'>
+                <svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z" fill="currentColor"/></svg>
+                Import File
+            </button>
+            <button class="action-btn jobs-btn" @onclick='() => Nav.NavigateTo("/jobs")'>
+                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L11 13.17l6.59-6.59L19 8l-7 9z" fill="currentColor"/></svg>
+                View Jobs
+            </button>
+        </div>
+    </div>
+
+    @* ── Performance Card ── *@
+    <div class="card perf-card">
+        <h2 class="card-title">Performance</h2>
+        <div class="perf-stats">
+            <div class="perf-item">
+                <span class="perf-value">@(_dashboard?.AvgExportDurationMs.ToString("F0") ?? "0") ms</span>
+                <span class="perf-label">Avg Export Time</span>
+            </div>
+            <div class="perf-item">
+                <span class="perf-value">O(1)</span>
+                <span class="perf-label">Memory Profile</span>
+            </div>
+            <div class="perf-item">
+                <span class="perf-value">SAX</span>
+                <span class="perf-label">Read/Write Mode</span>
+            </div>
+        </div>
+    </div>
+
+    @* ── Recent Jobs ── *@
+    <div class="card recent-jobs-card">
+        <h2 class="card-title">Recent Jobs</h2>
+        @if (_dashboard?.RecentJobs is { Count: > 0 } jobs)
+        {
+            <div class="jobs-table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Job ID</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>File</th>
+                            <th>Rows</th>
+                            <th>Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var job in jobs.Take(8))
+                        {
+                            <tr class="clickable-row" @onclick='() => Nav.NavigateTo($"/jobs")'>
+                                <td class="mono">@job.JobId</td>
+                                <td><span class="badge badge-@job.Type.ToString().ToLowerInvariant()">@job.Type</span></td>
+                                <td><span class="status-badge status-@job.Status.ToString().ToLowerInvariant()">@job.Status</span></td>
+                                <td class="text-ellipsis" title="@job.FileName">@job.FileName</td>
+                                <td class="mono">@FormatNumber(job.CurrentRecord)</td>
+                                <td class="mono">@(job.DurationMs.HasValue ? $"{job.DurationMs:F0}ms" : "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <svg class="empty-icon" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z" fill="currentColor"/></svg>
+                <p>No jobs yet. Start by creating an export or importing a file.</p>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private DashboardDto? _dashboard;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboard();
+    }
+
+    private async Task LoadDashboard()
+    {
+        try { _dashboard = await Api.GetDashboardAsync(); }
+        catch { _dashboard = new DashboardDto(); }
+    }
+
+    private static string FormatNumber(long n) => n switch
+    {
+        >= 1_000_000 => $"{n / 1_000_000.0:F1}M",
+        >= 1_000 => $"{n / 1_000.0:F1}K",
+        _ => n.ToString()
+    };
+}

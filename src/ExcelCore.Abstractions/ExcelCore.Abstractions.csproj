@@ -1,0 +1,8 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ExcelCore.Abstractions</RootNamespace>
+    <Description>Core abstractions and interfaces for ExcelCore platform</Description>
+  </PropertyGroup>
+
+</Project>
